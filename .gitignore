@@ -1,0 +1,13 @@
+# HumanLayer thoughts (symlinks into ~/thoughts — never commit these)
+thoughts/
+
+# Node
+node_modules/
+npm-debug.log*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
