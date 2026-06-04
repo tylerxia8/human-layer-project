@@ -17,8 +17,8 @@ npm install -g humanlayer
 # 2. From inside the git repo you want to use RPI in:
 node scripts/setup-rpi-windows.mjs
 
-# 3. Verify
-humanlayer thoughts status
+# 3. Verify (one-shot doctor: checks CLI, config, repo init, remote)
+node scripts/check-rpi.mjs
 ```
 
 That's it — thoughts/RPI is configured, the in-repo `thoughts/` symlinks, git
@@ -61,6 +61,7 @@ here — that's by design).
 human-layer-project/
 ├── README.md
 ├── scripts/
-│   └── setup-rpi-windows.mjs   # idempotent non-interactive RPI bootstrap
+│   ├── setup-rpi-windows.mjs   # idempotent non-interactive RPI bootstrap
+│   └── check-rpi.mjs           # read-only "doctor" — verify the setup
 └── thoughts/                   # symlinks into ~/thoughts (gitignored, not committed)
 ```
