@@ -51,7 +51,7 @@ here — that's by design).
 | Thing | Note |
 | --- | --- |
 | `/plugin` command | Not available in the VS Code Claude Code build — install the `rpi-setup-humanlayer` skill by copying it into `~/.claude/skills/`. |
-| Linear CLI | The skill's `@codelayer/linear-cli` is **dead** (404). Use `npm install -g @humanlayer/linear-cli`. Optional. |
+| Linear | The `linear` CLI is **macOS-only** (`@humanlayer/linear-cli` ships only a macOS arm64 binary; the skill's `@codelayer/...` name is also dead). On Windows, use Linear's **MCP server** (`https://mcp.linear.app/mcp`) instead. `check-rpi.mjs` accepts either. Optional. |
 | Directory symlinks | `thoughts init` creates `thoughts/` via `fs.symlinkSync(..., "dir")`, which needs Windows Developer Mode or admin rights. |
 | Thoughts repo remote | `~/thoughts` is local by default; add a private git remote if you want cross-machine backup/sync. |
 

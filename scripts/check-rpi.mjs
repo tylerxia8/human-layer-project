@@ -27,6 +27,35 @@ function git(args, cwd) {
   return r.status === 0 ? r.stdout.trim() : null;
 }
 
+const home = os.homedir();
+const repoRoot = git("rev-parse --show-toplevel");
+
+// Detect a configured Linear MCP server: scan mcpServers in ~/.claude.json
+// (top-level + every project) and a repo-local .mcp.json. Returns the matching
+// server key, or null. Read-only; never throws on missing/invalid config.
+function linearMcpConfigured() {
+  const maps = [];
+  const claudeJson = path.join(home, ".claude.json");
+  if (fs.existsSync(claudeJson)) {
+    try {
+      const c = JSON.parse(fs.readFileSync(claudeJson, "utf8"));
+      if (c.mcpServers) maps.push(c.mcpServers);
+      for (const p of Object.values(c.projects || {})) if (p && p.mcpServers) maps.push(p.mcpServers);
+    } catch {}
+  }
+  if (repoRoot) {
+    const mcpJson = path.join(repoRoot, ".mcp.json");
+    if (fs.existsSync(mcpJson)) {
+      try { const m = JSON.parse(fs.readFileSync(mcpJson, "utf8")); if (m.mcpServers) maps.push(m.mcpServers); }
+      catch {}
+    }
+  }
+  for (const m of maps)
+    for (const [key, val] of Object.entries(m))
+      if (/linear/i.test(key) || /linear\.app|linear/i.test(JSON.stringify(val))) return key;
+  return null;
+}
+
 console.log("RPI setup check\n===============");
 
 // 1. node ------------------------------------------------------------------
@@ -37,14 +66,16 @@ const hasHL = onPath("humanlayer");
 report(hasHL ? "PASS" : "FAIL", "humanlayer CLI", hasHL ? "on PATH" : "not found",
   "npm install -g humanlayer");
 
-// 3. Linear CLI (optional) -------------------------------------------------
-const hasLinear = onPath("linear");
-report(hasLinear ? "PASS" : "WARN", "Linear CLI (optional)",
-  hasLinear ? "on PATH" : "not installed",
-  "npm install -g @humanlayer/linear-cli  (the skill's @codelayer/... is dead)");
+// 3. Linear integration (optional) — CLI or MCP server ---------------------
+const linearCli = onPath("linear");
+const linearMcp = linearMcpConfigured();
+report(linearCli || linearMcp ? "PASS" : "WARN", "Linear integration (optional)",
+  linearCli ? "linear CLI on PATH"
+    : linearMcp ? `MCP server configured (${linearMcp})`
+    : "no CLI and no Linear MCP server",
+  "npm install -g @humanlayer/linear-cli (macOS only), or add the Linear MCP server (https://mcp.linear.app/mcp)");
 
 // 4. Global thoughts config (required) -------------------------------------
-const home = os.homedir();
 const xdg = process.env.XDG_CONFIG_HOME || path.join(home, ".config");
 const configPath = path.join(xdg, "humanlayer", "humanlayer.json");
 let thoughts = null;
@@ -56,7 +87,6 @@ report(thoughts ? "PASS" : "FAIL", "thoughts config",
   "node scripts/setup-rpi-windows.mjs");
 
 // 5. Current repo initialized (required when inside a git repo) -------------
-const repoRoot = git("rev-parse --show-toplevel");
 if (!repoRoot) {
   report("NA", "repo initialized", "not inside a git repository (skipped)");
 } else {
