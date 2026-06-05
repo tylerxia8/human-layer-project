@@ -8,6 +8,9 @@ The official [`get-riptide.md`](https://hlyr.dev) install path is macOS-only
 cross-platform path that actually works on Windows, and automates the one step
 that doesn't survive automation: `humanlayer thoughts init`.
 
+**Already set up?** See [USAGE.md](USAGE.md) for the prompt + command cheat-sheet
+(how to actually drive the RPI workflow day to day).
+
 ## TL;DR
 
 ```powershell
@@ -77,6 +80,7 @@ here — that's by design).
 ```
 human-layer-project/
 ├── README.md
+├── USAGE.md                    # prompt + command cheat-sheet
 ├── scripts/
 │   ├── setup-rpi-windows.mjs   # idempotent non-interactive RPI bootstrap
 │   └── check-rpi.mjs           # read-only "doctor" — verify the setup
