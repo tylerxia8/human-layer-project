@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Syntax-check all scripts
+        run: |
+          shopt -s nullglob
+          files=(scripts/*.mjs)
+          if [ ${#files[@]} -eq 0 ]; then echo "no scripts found"; exit 1; fi
+          for f in "${files[@]}"; do
+            echo "node --check $f"
+            node --check "$f"
+          done
+      - name: Smoke-test arg parser (setup-rpi-windows.mjs --unknown rejects)
+        run: |
+          # An unknown flag must exit non-zero; a parse success on garbage is a regression.
+          if node scripts/setup-rpi-windows.mjs --definitely-not-a-flag 2>/dev/null; then
+            echo "expected non-zero exit for unknown flag"; exit 1
+          else
+            echo "ok: unknown flag rejected"
+          fi
