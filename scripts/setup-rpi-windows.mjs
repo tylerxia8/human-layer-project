@@ -2,9 +2,15 @@
 // Non-interactive bootstrap for HumanLayer / Riptide RPI "thoughts" on Windows
 // (or any non-TTY shell where `humanlayer thoughts init` would stall on prompts).
 //
-// Usage:   node scripts/setup-rpi-windows.mjs [thoughts-dir-name]
+// Usage:   node scripts/setup-rpi-windows.mjs [thoughts-dir-name] [options]
 // Run from inside the git repository you want to set up. If no name is given,
 // the sanitized basename of the current directory is used.
+//
+// Options (opt-in; default behavior is unchanged):
+//   --linear-mcp              Add Linear's MCP server to ~/.claude.json (idempotent,
+//                             writes a .bak; then restart Claude Code + run /mcp to OAuth).
+//   --thoughts-remote <url>   Wire <url> as the thoughts repo's `origin` and push.
+//                             (Does NOT create the GitHub repo — do that with `gh repo create`.)
 //
 // What it does (see thoughts/tyler/plans/2026-06-04-windows-bootstrap-script.md):
 //   1. Verify git repo + `humanlayer` CLI on PATH
@@ -12,6 +18,7 @@
 //   3. Create the ~/thoughts git repo (repos/ + global/) like the CLI would
 //   4. Create repos/<name> (required by the --directory non-interactive guard)
 //   5. Run `humanlayer thoughts init --directory <name>` (now non-interactive)
+//   6. Optional wiring per the flags above
 
 import fs from "node:fs";
 import path from "node:path";
@@ -37,6 +44,56 @@ function have(cmd) {
   return r.status === 0;
 }
 
+// --- arg parsing -----------------------------------------------------------
+function parseArgs(argv) {
+  const opts = { name: null, linearMcp: false, thoughtsRemote: null };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === "--linear-mcp") opts.linearMcp = true;
+    else if (a === "--thoughts-remote") opts.thoughtsRemote = argv[++i] ?? "";
+    else if (a.startsWith("--")) die(`unknown flag: ${a}`);
+    else if (opts.name === null) opts.name = a;
+    else die(`unexpected argument: ${a}`);
+  }
+  return opts;
+}
+const opts = parseArgs(process.argv.slice(2));
+
+// --- optional wiring helpers (run only when their flag is set) -------------
+function addLinearMcp() {
+  const claudeJson = path.join(home, ".claude.json");
+  let c = { mcpServers: {} };
+  let raw = null;
+  if (fs.existsSync(claudeJson)) {
+    raw = fs.readFileSync(claudeJson, "utf8");
+    try { c = JSON.parse(raw); }
+    catch { die("~/.claude.json is not valid JSON; not modifying it."); }
+  }
+  c.mcpServers = c.mcpServers || {};
+  if (c.mcpServers["linear-server"]) {
+    log("[setup-rpi] linear-mcp: already configured, leaving it untouched");
+    return;
+  }
+  if (raw !== null) fs.writeFileSync(claudeJson + ".bak", raw); // back up only when modifying
+  c.mcpServers["linear-server"] = { type: "http", url: "https://mcp.linear.app/mcp" };
+  fs.writeFileSync(claudeJson, JSON.stringify(c, null, 2));
+  JSON.parse(fs.readFileSync(claudeJson, "utf8")); // re-validate written file
+  log(`[setup-rpi] linear-mcp: added linear-server to ${claudeJson}`);
+  log("[setup-rpi]   -> restart Claude Code, then run /mcp to authorize (OAuth).");
+}
+
+function wireThoughtsRemote(url) {
+  if (!url) die("--thoughts-remote requires a <git-url> argument.");
+  if (!/^(https?:\/\/|git@|ssh:\/\/)\S+$/.test(url)) die(`--thoughts-remote: '${url}' doesn't look like a git URL.`);
+  if (!fs.existsSync(path.join(tRepo, ".git"))) die(`thoughts repo is not a git repo: ${tRepo}`);
+  let existing = null;
+  try { existing = run("git remote get-url origin", { cwd: tRepo }).trim(); } catch {}
+  if (existing) die(`thoughts repo already has an 'origin' remote: ${existing}`);
+  run(`git remote add origin ${url}`, { cwd: tRepo });
+  run("git push -u origin HEAD", { cwd: tRepo });
+  log(`[setup-rpi] thoughts-remote: wired origin -> ${url} and pushed`);
+}
+
 // 1. Preconditions ----------------------------------------------------------
 try {
   run("git rev-parse --git-dir");
@@ -49,7 +106,7 @@ if (!have("humanlayer")) {
 }
 
 const repoRoot = run("git rev-parse --show-toplevel").trim();
-const dirName = sanitize(process.argv[2] || path.basename(repoRoot));
+const dirName = sanitize(opts.name || path.basename(repoRoot));
 log(`[setup-rpi] repo: ${repoRoot}`);
 log(`[setup-rpi] thoughts dir name: ${dirName}`);
 
@@ -118,5 +175,9 @@ const init = spawnSync(`humanlayer thoughts init --directory ${dirName}`, {
   stdio: "inherit",
 });
 if (init.status !== 0) die("`humanlayer thoughts init` failed (see output above).");
+
+// 7. Optional wiring (opt-in flags) ----------------------------------------
+if (opts.linearMcp) addLinearMcp();
+if (opts.thoughtsRemote !== null) wireThoughtsRemote(opts.thoughtsRemote);
 
 log(`\n[setup-rpi] Done. Check status with:  humanlayer thoughts status`);

@@ -25,6 +25,23 @@ That's it — thoughts/RPI is configured, the in-repo `thoughts/` symlinks, git
 hooks, and `CLAUDE.md` are created, and the searchable index can be built with
 `humanlayer thoughts sync`.
 
+### Optional flags
+
+Both are opt-in; without them the bootstrap behaves exactly as before.
+
+```powershell
+# Also wire Linear's MCP server into ~/.claude.json (cross-platform Linear access).
+# Idempotent, writes a ~/.claude.json.bak. Afterward: restart Claude Code, run /mcp to OAuth.
+node scripts/setup-rpi-windows.mjs --linear-mcp
+
+# Also wire a remote for ~/thoughts and push (create the repo yourself first, e.g. gh repo create).
+node scripts/setup-rpi-windows.mjs --thoughts-remote https://github.com/<you>/<thoughts-repo>.git
+```
+
+`--thoughts-remote` deliberately does **not** create the GitHub repo (that's an
+external write under your identity) — it only adds `origin` and pushes, and
+refuses if an `origin` already exists.
+
 ## Why the bootstrap script exists
 
 `humanlayer thoughts init` is interactive, and its prompts can't be driven from a
